@@ -44,11 +44,12 @@ main{display:grid;gap:12px;padding:8px 0}
 <nav class="tabs"><div id="tabs"></div></nav><div class="toast" id="toast" role="status"></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getFirestore,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,query,where as wh} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const FC={apiKey:"AIzaSyBRZ7QLTS3bzrkC11kcY1Iq3DZH3kbvrLE",authDomain:"srv-school-attendance.firebaseapp.com",projectId:"srv-school-attendance",storageBucket:"srv-school-attendance.firebasestorage.app",messagingSenderId:"368656626792",appId:"1:368656626792:web:dac5ce81de2dfa69ad37dd"};
 const F=getFirestore(initializeApp(FC));
+const mk=(b,q)=>({onSnapshot:(n,e)=>onSnapshot(q,s=>n({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))}),e),add:o=>addDoc(b,o),where:(f,o,v)=>mk(b,query(q,wh(f,o,v)))});
 const FB={
-collection:c=>({onSnapshot:(n,e)=>onSnapshot(collection(F,c),s=>n({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))}),e),add:o=>addDoc(collection(F,c),o)}),
+collection:c=>mk(collection(F,c),collection(F,c)),
 doc:p=>({onSnapshot:(n,e)=>onSnapshot(doc(F,p),s=>n({exists:s.exists(),data:()=>s.data()}),e),set:o=>setDoc(doc(F,p),o),update:o=>updateDoc(doc(F,p),o),delete:()=>deleteDoc(doc(F,p))})
 };
 (function(){
@@ -65,7 +66,7 @@ function st(a){return a.status==="waiting"&&now()-a.sentAt>=ESC?"esc":a.status}
 function msg(a){return"Dear parent, "+a.name+" of S.R.V. Public School, Godhaila ("+CL[a.ci]+") was marked absent today, "+dstr+". Please reply with the reason. If we do not hear from you in 30 minutes, the class teacher will call you."}
 function wa(a){var p=a.phone.replace(/\D/g,"");if(p.length==10)p="91"+p;return"https://wa.me/"+p+"?text="+encodeURIComponent(msg(a))}
 function tel(a){return"tel:+"+(a.phone.replace(/\D/g,"").length==10?"91":"")+a.phone.replace(/\D/g,"")}
-function cls(ci){return ST.filter(function(s){return s.ci===ci}).sort(function(a,b){return a.at-b.at})}
+function cls(ci){return ST.filter(function(s){return s.ci===ci}).sort(function(a,b){return(a.ord!=null?a.ord:a.at)-(b.ord!=null?b.ord:b.at)})}
 function sid(id){return ST.filter(function(s){return s.id===id})[0]}
 function scoped(){return AL.filter(function(a){return(S.scope==="all"&&S.u&&S.u.admin)||a.ci===S.cls}).sort(function(a,b){return b.sentAt-a.sentAt})}
 var tt;function toast(t){var e=$("toast");e.textContent=t;e.className="toast s";clearTimeout(tt);tt=setTimeout(function(){e.className="toast"},2800)}
@@ -105,8 +106,8 @@ if(!p.length)h+='<div class="empty"><b>No calls pending</b>Use +30 min above to 
 h+=p.map(function(a){return'<article class="card"><div class="h"><div><b>'+esc(a.name)+'</b><div class="sub">'+CL[a.ci]+(a.attempts?' · tried '+a.attempts+'×, no answer':"")+'</div></div><span class="chip c">Call now</span></div><div class="num"><b>'+esc(a.phone)+'</b><button class="sb" data-a="copy" data-v="'+esc(a.phone)+'">Copy</button></div><div class="acts"><a class="pri" href="'+tel(a)+'">Call parent</a><button class="sb" data-a="spoke" data-id="'+a.id+'">Spoke to parent</button><button class="sb" data-a="noans" data-id="'+a.id+'">No answer</button></div></article>'}).join("");
 return h+(d.length?'<div class="sub">Done</div>'+d.map(function(a){return'<article class="card"><div class="h"><div><b>'+esc(a.name)+'</b><div class="sub">'+CL[a.ci]+' · '+fmt(a.doneAt)+'</div></div><span class="chip d">'+esc(a.outcome)+'</span></div></article>'}).join(""):"")}
 
-function vStu(){return'<div class="card"><b>Add student to '+CL[S.cls]+'</b><input id="sn" placeholder="Student name" autocomplete="off"><input id="sp" type="tel" placeholder="Parent WhatsApp number (10 digits)"><button class="pri" data-a="add">Add student</button></div><div id="sl">'+sList()+'</div>'+(S.u&&S.u.admin?vPins():"")}
-function sList(){var L=cls(S.cls);return L.length?'<ul class="roll">'+L.map(function(s,k){return'<li><span class="no">'+(k+1)+'</span><span class="nm">'+esc(s.name)+' <span class="sub">'+esc(s.phone)+'</span></span><button class="sb" data-a="del" data-id="'+s.id+'">Remove</button></li>'}).join("")+'</ul>':'<div class="empty">No students yet.</div>'}
+function vStu(){return'<div class="card"><b>Add student to '+CL[S.cls]+'</b><input id="sn" placeholder="Student name" autocomplete="off"><input id="sp" type="tel" placeholder="Parent WhatsApp number (10 digits)"><button class="pri" data-a="add">Add student</button></div><div id="sl">'+sList()+'</div>'+(S.u&&S.u.admin?vImp()+vPins():"")}
+function sList(){var L=cls(S.cls);return L.length?'<ul class="roll">'+L.map(function(s,k){if(S.ed===s.id)return'<li style="flex-wrap:wrap"><span class="no">'+(k+1)+'</span><input id="en" value="'+esc(s.name)+'" style="flex:1;min-width:140px"><input id="ep" type="tel" value="'+esc(s.phone)+'" style="flex:1;min-width:140px"><input id="er" type="number" min="1" value="'+(k+1)+'" placeholder="Roll no." aria-label="Roll no" style="width:84px"><button class="sb" data-a="esave">Save</button><button class="sb" data-a="ecan">Cancel</button></li>';return'<li><span class="no">'+(k+1)+'</span><span class="nm">'+esc(s.name)+' <span class="sub">'+esc(s.phone)+'</span></span><button class="sb" data-a="edit" data-id="'+s.id+'">Edit</button><button class="sb" data-a="del" data-id="'+s.id+'">Remove</button></li>'}).join("")+'</ul>':'<div class="empty">No students yet.</div>'}
 
 function vHis2(){var L=cls(S.cls);if(!L.length)return'<div class="empty"><b>No students in '+CL[S.cls]+'</b>Add them in the Students tab.</div>';
 if(!L.some(function(x){return x.id===S.hs}))S.hs=L[0].id;
@@ -126,14 +127,25 @@ h+='<div class="card"><div class="h"><b>Present ('+P.length+')</b><span class="c
 var D=Object.keys(AT).filter(function(k){return AT[k].ci===S.cls}).map(function(k){return AT[k]});
 if(D.length)h+='<div class="card"><b>All days: '+D.length+' saved</b><ul class="roll">'+cls(S.cls).map(function(s){var n=D.filter(function(x){return x.absent.indexOf(s.id)>=0}).length;return'<li><span class="nm">'+esc(s.name)+'</span><span class="sub">'+n+' absent of '+D.length+' days</span></li>'}).join("")+'</ul></div>';
 return h}
+var U={};
+function days7(){var o=[];for(var i=0;i<7;i++){var d=new Date(Date.now()-i*864e5);o.push(d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate())}return o}
+function listen(){if(!S.u)return;var ad=!!S.u.admin,c=S.cls,ds=days7(),ka=ad?"a":"t"+c;
+if(listen.ka!==ka){if(U.a)U.a();listen.ka=ka;AL=[];
+var q=db.collection("alerts").where(ad?"dk":"ck","in",ad?ds:ds.map(function(d){return c+"_"+d}));
+U.a=sub(q,function(l){AL=l;if(ad)l.forEach(function(a){if(!a.ck&&a.dk)db.doc("alerts/"+a.id).update({ck:a.ci+"_"+a.dk})})})}
+if(listen.kc!==c){if(U.s)U.s();if(U.t)U.t();listen.kc=c;ST=[];AT={};
+U.s=sub(db.collection("students").where("ci","==",c),function(l){ST=l});
+U.t=sub(db.collection("att").where("ci","==",c),function(l){AT={};l.forEach(function(x){AT[x.id]=x})})}}
+function unl(){["a","s","t"].forEach(function(k){if(U[k])U[k]();U[k]=null});listen.ka=listen.kc=null;ST=[];AL=[];AT={}}
 function auth(w,p){if(w==="a")return p===(PINS.admin||"9999")?{admin:true}:null;var i=+w;return p===((PINS.p&&PINS.p[i])||("10"+String(i+1).padStart(2,"0")))?{ci:i}:null}
-function enter(u){S.u=u;if(!u.admin)S.cls=u.ci;S.tab="att";$("cls").value=S.cls;render()}
+function enter(u){S.u=u;if(!u.admin)S.cls=u.ci;S.tab="att";$("cls").value=S.cls;listen();render()}
 function vLogin(){return'<div class="hero"><img class="bld" src="'+BLD+'" alt="School building"><img class="logo" src="'+LOGO+'" alt="S.R.V. Public School logo"></div><div class="card"><h1 class="ctr">S.R.V. Public School<span class="sub" style="display:block;font-weight:400">Godhaila, Darbhanga · Attendance Alerts</span></h1><div class="sub ctr" style="font-size:13px">Select your class and enter your PIN.</div><select id="lw">'+CL.map(function(c,i){return'<option value="'+i+'">'+c+'</option>'}).join("")+'<option value="a">Principal / Admin</option></select><input id="lp" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" autocomplete="off"><button class="pri" data-a="login">Open</button></div>'}
+function vImp(){return'<div class="card"><b>Import many students</b><div class="sub">Copy 3 columns from Excel (Class, Student name, Parent number) and paste here. One student per line.</div><textarea id="imp" rows="6" placeholder="Prep 1, Aman Kumar, 9876543210&#10;Class 3, Pooja Kumari, 9123456780" style="width:100%;padding:10px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);font:inherit;color:inherit"></textarea><button class="pri" data-a="imp">Import students</button><div id="impr" class="sub"></div></div>'}
 function vPins(){return'<div class="card"><b>PINs</b><div class="sub">Give each teacher the PIN of their class. Only the admin sees this.</div>'+[["Admin",PINS.admin||"9999","pa"]].concat(CL.map(function(c,i){return[c,(PINS.p&&PINS.p[i])||("10"+String(i+1).padStart(2,"0")),"p"+i]})).map(function(r){return'<label class="num"><span>'+r[0]+'</span><input id="'+r[2]+'" inputmode="numeric" maxlength="6" value="'+r[1]+'" style="width:110px"></label>'}).join("")+'<button class="pri" data-a="spin">Save PINs</button></div>'}
 function live(){$("clk").textContent=fmt(now());document.querySelectorAll(".cd").forEach(function(e){e.textContent=mmss(Math.max(0,ESC-(now()-+e.dataset.t)))});document.querySelectorAll(".bar b").forEach(function(e){e.style.width=Math.min(100,(now()-+e.dataset.t)/ESC*100)+"%"})}
 function render(){if(!db)return;document.body.classList.toggle("lk",!S.u);if(!S.u){if(!$("lp"))$("view").innerHTML=vLogin();return}var ad=!!S.u.admin;$("cls").style.display=ad?"":"none";document.querySelector(".demo").style.display=ad?"":"none";var f=document.activeElement;
-if(S.tab==="stu"&&$("sl")&&f&&f.tagName==="INPUT"){$("sl").innerHTML=sList();strip();tabs();return}
-strip();tabs();if(!ad){var sc=document.querySelector(".scope");if(sc)sc.style.display="none"}$("view").innerHTML=S.tab==="att"?vAtt():S.tab==="par"?vPar():S.tab==="call"?vCall():S.tab==="his"?vHis2():vStu();live()}
+if(S.tab==="stu"&&$("sl")&&f&&(f.tagName==="INPUT"||f.tagName==="TEXTAREA")){if(!S.ed)$("sl").innerHTML=sList();strip();tabs();return}
+strip();tabs();if(!ad){var sc=document.querySelector(".scope");if(sc){sc.style.display="none";var cn0=document.querySelector("#strip .cnt");if(cn0)cn0.textContent=(S.tab==="par"?"Messages":"Calls")+" for "+CL[S.cls]}}$("view").innerHTML=S.tab==="att"?vAtt():S.tab==="par"?vPar():S.tab==="call"?vCall():S.tab==="his"?vHis2():vStu();live()}
 function upd(id,o){db.doc("alerts/"+id).update(o).catch(fail)}
 
 document.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t||t.disabled||!db)return;var a=t.dataset.a,id=t.dataset.id,ci=S.cls;
@@ -142,7 +154,7 @@ else if(a==="scope"){S.scope=t.dataset.v;render()}
 else if(a==="mark"){var s=S.ab[ci]||(S.ab[ci]=new Set()),x=t.dataset.v==="a";x?s.add(id):s.delete(id);var li=t.closest("li");li.classList.toggle("abs",x);li.querySelector(".p").setAttribute("aria-pressed",!x);li.querySelector(".a").setAttribute("aria-pressed",x);strip()}
 else if(a==="allp"){S.ab[ci]=new Set();render()}
 else if(a==="sub"){var k=ci+"_"+dk();if(AT[k])return;var ab=Array.from(S.ab[ci]||[]),w=Date.now();
-db.doc("att/"+k).set({ci:ci,dk:dk(),absent:ab,at:w}).then(function(){return Promise.all(ab.map(function(i){var s=sid(i);return db.collection("alerts").add({sid:i,name:s.name,phone:s.phone,ci:ci,dk:dk(),sentAt:w,status:"waiting",reply:"",repliedAt:0,outcome:"",doneAt:0,attempts:0})}))}).then(function(){S.ab[ci]=new Set();toast(ab.length?"Now send WhatsApp from the Parents tab":"Submitted. No absentees.")}).catch(fail)}
+db.doc("att/"+k).set({ci:ci,dk:dk(),absent:ab,at:w}).then(function(){return Promise.all(ab.map(function(i){var s=sid(i);return db.collection("alerts").add({sid:i,name:s.name,phone:s.phone,ci:ci,dk:dk(),ck:ci+"_"+dk(),sentAt:w,status:"waiting",reply:"",repliedAt:0,outcome:"",doneAt:0,attempts:0})}))}).then(function(){S.ab[ci]=new Set();toast(ab.length?"Now send WhatsApp from the Parents tab":"Submitted. No absentees.")}).catch(fail)}
 else if(a==="rep"){upd(id,{status:"replied",reply:t.dataset.v,repliedAt:Date.now()});toast("Reply saved")}
 else if(a==="spoke"){upd(id,{status:"done",outcome:"Spoke to parent",doneAt:Date.now()});toast("Marked as called")}
 else if(a==="noans"){var al=AL.filter(function(z){return z.id===id})[0];upd(id,{attempts:(al.attempts||0)+1});toast("Logged. Call stays on list.")}
@@ -150,24 +162,39 @@ else if(a==="copy"){try{navigator.clipboard.writeText(t.dataset.v).then(function
 else if(a==="mo"){var q=new Date(S.hm.y,S.hm.m+ +t.dataset.v,1);S.hm={y:q.getFullYear(),m:q.getMonth()};render()}
 else if(a==="day"){S.hd=t.dataset.v;render()}
 else if(a==="login"){var w=$("lw").value,p=$("lp").value.trim(),u=auth(w,p);if(!u){toast("Wrong PIN");return}try{localStorage.setItem("srv",JSON.stringify({w:w,p:p}))}catch(z){}enter(u)}
-else if(a==="out"){try{localStorage.removeItem("srv")}catch(z){}S.u=null;render()}
+else if(a==="out"){try{localStorage.removeItem("srv")}catch(z){}unl();S.u=null;render()}
 else if(a==="spin"){var pa=$("pa").value.trim(),ps=CL.map(function(c,i){return $("p"+i).value.trim()});if(!/^\d{4,6}$/.test(pa)||ps.some(function(x){return!/^\d{4,6}$/.test(x)})){toast("Every PIN must be 4 to 6 digits");return}db.doc("cfg/pins").set({admin:pa,p:ps}).then(function(){toast("PINs saved")}).catch(fail)}
+else if(a==="imp"){var imc=function(s){s=String(s).toLowerCase().replace(/[^a-z0-9]/g,"");if(/^[1-8]$/.test(s))s="class"+s;return CL.findIndex(function(c){return c.toLowerCase().replace(/[^a-z0-9]/g,"")===s})},rw=[],bd=[],dp=0;
+$("imp").value.split(/\r?\n/).forEach(function(l,i){l=l.trim();if(!l)return;var p=l.split(/\t|,|\|/).map(function(x){return x.trim()}),c2=imc(p[0]),ph=(p[2]||"").replace(/\D/g,"");if(ph.length===12&&ph.slice(0,2)==="91")ph=ph.slice(2);if(ph.length===11&&ph[0]==="0")ph=ph.slice(1);
+if(c2<0||!p[1]||ph.length!==10){if(i>0||c2>=0)bd.push(i+1);return}
+if(ST.some(function(s){return s.ci===c2&&s.name.toLowerCase()===p[1].toLowerCase()&&s.phone.replace(/\D/g,"")===ph})){dp++;return}rw.push({n:p[1],p:ph,c:c2})});
+if(!rw.length){$("impr").textContent="Nothing imported. "+(bd.length?"Check lines: "+bd.slice(0,10).join(", "):"Already added or empty.");return}
+if(rw.length>400){$("impr").textContent="Max 400 students at a time.";return}
+$("impr").textContent="Importing "+rw.length+"...";
+Promise.all(rw.map(function(r,i){return db.collection("students").add({name:r.n,phone:r.p,ci:r.c,at:Date.now()+i})})).then(function(){$("imp").value="";$("impr").textContent="Imported "+rw.length+(dp?", already present "+dp:"")+(bd.length?". Skipped lines: "+bd.slice(0,10).join(", "):"")}).catch(fail)}
+else if(a==="edit"){S.ed=id;render();var en=$("en");if(en)en.focus()}
+else if(a==="ecan"){S.ed=null;render()}
+else if(a==="esave"){var nn=$("en").value.trim(),pp=$("ep").value.replace(/\D/g,"");if(pp.length===12&&pp.slice(0,2)==="91")pp=pp.slice(2);if(pp.length===11&&pp[0]==="0")pp=pp.slice(1);if(!nn||pp.length!==10){toast("Enter name and a 10 digit number");return}
+var L2=cls(S.cls),cu=L2.findIndex(function(s){return s.id===S.ed}),rn=parseInt($("er").value,10);if(isNaN(rn))rn=cu+1;if(rn<1||rn>L2.length){toast("Roll no. must be 1 to "+L2.length);return}
+var ps=[db.doc("students/"+S.ed).update({name:nn,phone:pp})];
+if(rn-1!==cu){var ar=L2.filter(function(s){return s.id!==S.ed});ar.splice(rn-1,0,L2[cu]);ar.forEach(function(s,i){ps.push(db.doc("students/"+s.id).update({ord:i+1}))})}
+Promise.all(ps).then(function(){S.ed=null;toast("Student updated");render()}).catch(fail)}
 else if(a==="skip"){off+=+t.dataset.v*MIN;render()}
-else if(a==="rst"){if(!confirm("Delete today's attendance and messages for ALL classes?"))return;AL.forEach(function(z){if(z.dk===dk())db.doc("alerts/"+z.id).delete()});Object.keys(AT).forEach(function(k){if(AT[k].dk===dk())db.doc("att/"+k).delete()});S.ab={};off=0;toast("Today reset")}
+else if(a==="rst"){if(!confirm("Delete today's attendance and messages for "+CL[S.cls]+"?"))return;AL.forEach(function(z){if(z.dk===dk()&&z.ci===S.cls)db.doc("alerts/"+z.id).delete()});Object.keys(AT).forEach(function(k){if(AT[k].dk===dk())db.doc("att/"+k).delete()});S.ab={};off=0;toast("Today reset")}
 else if(a==="add"){var n=$("sn").value.trim(),p=$("sp").value.trim();if(!n||p.replace(/\D/g,"").length<10){toast("Enter name and a 10 digit number");return}
 db.collection("students").add({name:n,phone:p,ci:ci,at:Date.now()}).then(function(){$("sn").value="";$("sp").value="";toast("Student added")}).catch(fail)}
 else if(a==="del"){if(confirm("Remove this student?"))db.doc("students/"+id).delete().catch(fail)}
 });
 
-function sub(c,f){db.collection(c).onSnapshot(function(s){f(s.docs.map(function(d){return Object.assign({id:d.id},d.data())}));render()},fail)}
+function sub(q,f){return q.onSnapshot(function(s){f(s.docs.map(function(d){return Object.assign({id:d.id},d.data())}));render()},fail)}
 $("lg").src=LOGO;$("dt").textContent=new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
 $("cls").innerHTML=CL.map(function(c,i){return'<option value="'+i+'">'+c+'</option>'}).join("");
-$("cls").addEventListener("change",function(){S.cls=+this.value;render()});
+$("cls").addEventListener("change",function(){S.cls=+this.value;listen();render()});
 document.addEventListener("change",function(e){if(e.target.id==="hs"){S.hs=e.target.value;render()}});
 setInterval(function(){if(!db)return;var n=AL.filter(function(a){return st(a)==="esc"}).length;if(n!==setInterval.n){setInterval.n=n;render()}else live()},1000);
 Promise.resolve(FB).then(function(d){
 if(!d){$("view").innerHTML='<div class="empty"><b>Could not connect</b>Check your internet and reload.</div>';return}
-db=d;sub("students",function(l){ST=l});sub("alerts",function(l){AL=l});sub("att",function(l){AT={};l.forEach(function(x){AT[x.id]=x})});db.doc("cfg/pins").onSnapshot(function(s){PINS=s.exists?s.data():{};if(!S.u&&!tried){tried=1;try{var v=JSON.parse(localStorage.getItem("srv")||"null");var u=v&&auth(v.w,v.p);if(u){enter(u);return}}catch(e){}}render()},fail)
+db=d;db.doc("cfg/pins").onSnapshot(function(s){PINS=s.exists?s.data():{};if(!S.u&&!tried){tried=1;try{var v=JSON.parse(localStorage.getItem("srv")||"null");var u=v&&auth(v.w,v.p);if(u){enter(u);return}}catch(e){}}render()},fail)
 }).catch(function(){$("view").innerHTML='<div class="empty"><b>Could not load data</b>Reload the page.</div>'});
 })();
 </script></body></html>
